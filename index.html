@@ -358,17 +358,17 @@ const shoeMats=[M(0x161616,.6),M(0xeeeeee,.7),M(0x5a3a22,.7)];
 // ---------- Figuren v3: glatte Formen, Vertex-Farben, ein Material für alle ----------
 const V2=THREE.Vector2,lathe=(pts,seg=16)=>new THREE.LatheGeometry(pts.map(([r,y])=>new V2(r,y)),seg);
 const fabT=tex(canv(128,128,(x,w)=>{x.fillStyle='#808080';x.fillRect(0,0,w,w);for(let y=0;y<w;y+=2){x.fillStyle=`rgba(${BW()},${rnd(.03,.09)})`;x.fillRect(0,y,w,1)}noise(x,w,w,3000,()=>`rgba(${BW()},${rnd(.02,.08)})`,1,2)}),4,4,false);
-const guyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,bumpMap:fabT,bumpScale:.35});
+const guyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,bumpMap:fabT,bumpScale:.7});
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color();
 const pt=(geo,col,x=0,y=0,z=0,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0,tag)=>({geo,col,x,y,z,sx,sy,sz,rx,ry,rz,tag});
 function bake(parts,tops){let n=0,ni=0;const gs=parts.map(p=>{const g=p.geo.clone();_m4.compose(_v.set(p.x,p.y,p.z),_q.setFromEuler(_e.set(p.rx,p.ry,p.rz)),_s.set(p.sx,p.sy,p.sz));g.applyMatrix4(_m4);n+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;return g});
- const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=new Float32Array(n*3),idx=new Uint32Array(ni);let o=0,oi=0;const geo=new THREE.BufferGeometry();
+ const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=new Float32Array(n*3),ao=new Float32Array(n),idx=new Uint32Array(ni);let o=0,oi=0;const geo=new THREE.BufferGeometry();
  gs.forEach((g,k)=>{const c=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);uv.set(g.attributes.uv.array,o*2);_c.set(parts[k].col);
-  for(let i=0;i<c;i++){col[(o+i)*3]=_c.r;col[(o+i)*3+1]=_c.g;col[(o+i)*3+2]=_c.b}if(parts[k].tag==='top'&&tops)tops.push({geo,s:o,c});
+  const na=g.attributes.normal.array,pa=g.attributes.position.array;for(let i=0;i<c;i++){const f=.62+.3*(na[i*3+1]*.5+.5)+.08*Math.max(0,na[i*3+2])-(pa[i*3+1]<.95&&pa[i*3+1]>.82?.06:0);ao[o+i]=f;col[(o+i)*3]=_c.r*f;col[(o+i)*3+1]=_c.g*f;col[(o+i)*3+2]=_c.b*f}if(parts[k].tag==='top'&&tops)tops.push({geo,s:o,c});
   if(g.index){const a=g.index.array;for(let i=0;i<a.length;i++)idx[oi+i]=a[i]+o;oi+=a.length}else{for(let i=0;i<c;i++)idx[oi+i]=o+i;oi+=c}o+=c;g.dispose()});
  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
- geo.setIndex(new THREE.BufferAttribute(idx,1));geo.computeBoundingSphere();return geo}
-function setTop(g,hex){_c.set(hex);for(const t of g.userData.tops){const a=t.geo.attributes.color;for(let i=t.s;i<t.s+t.c;i++)a.setXYZ(i,_c.r,_c.g,_c.b);a.needsUpdate=true}}
+ geo.setIndex(new THREE.BufferAttribute(idx,1));geo.computeBoundingSphere();geo.userData.ao=ao;return geo}
+function setTop(g,hex){_c.set(hex);for(const t of g.userData.tops){const a=t.geo.attributes.color;const ao=t.geo.userData.ao;for(let i=t.s;i<t.s+t.c;i++)a.setXYZ(i,_c.r*ao[i],_c.g*ao[i],_c.b*ao[i]);a.needsUpdate=true}}
 // Kopf: Kugel mit Kiefer, Kinn und Hinterkopf
 function headGeo(fem){const g=new THREE.SphereGeometry(.105,30,22),p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const ny=y/.105;
  if(ny<0){const t=Math.pow(-ny,1.4);x*=1-(fem?.32:.24)*t;z*=1-.12*t;if(z>0)z+=.012*t}if(z<0){z*=1.08;y+=.006*(-z/.105)}x*=.93;p.setXYZ(i,x,y,z)}g.computeVertexNormals();return g}
@@ -380,9 +380,10 @@ const GP={sph:new THREE.SphereGeometry(1,14,10),sphL:new THREE.SphereGeometry(1,
  torsoF:lathe([[0,1.0],[.152,1.0],[.13,1.09],[.135,1.17],[.155,1.26],[.16,1.33],[.162,1.39],[.145,1.44],[.1,1.47],[.05,1.485],[0,1.49]]),
  pelvM:lathe([[0,.885],[.09,.885],[.14,.91],[.156,.96],[.158,1.02],[0,1.02]]),pelvF:lathe([[0,.885],[.1,.885],[.152,.915],[.166,.96],[.153,1.03],[0,1.03]]),
  neck:lathe([[.064,1.45],[.056,1.52],[.054,1.6]],12),
- coat:lathe([[.2,.58],[.235,.62],[.215,.85],[.178,1.05],[.17,1.18],[.198,1.3],[.196,1.38],[.17,1.44]],18),skirt:lathe([[.2,.62],[.25,.63],[.245,.68],[.19,.88],[.155,1.0],[.15,1.03]],18),
+ coat:lathe([[.2,.58],[.235,.62],[.215,.85],[.178,1.05],[.17,1.18],[.198,1.3],[.196,1.38],[.17,1.44],[.09,1.475]],18),skirt:lathe([[.2,.62],[.25,.63],[.245,.68],[.19,.88],[.155,1.0],[.15,1.03]],18),
  uArm:lathe([[0,.03],[.05,.015],[.06,-.04],[.055,-.12],[.047,-.22],[.042,-.27],[.032,-.295],[0,-.305]],12),fArm:lathe([[0,.02],[.044,0],[.049,-.06],[.04,-.17],[.031,-.24],[0,-.255]],12),
  thigh:lathe([[0,.07],[.06,.06],[.085,.03],[.09,0],[.087,-.08],[.078,-.22],[.064,-.36],[.056,-.42],[.042,-.455],[0,-.465]],12),shin:lathe([[0,.02],[.056,0],[.062,-.09],[.056,-.18],[.042,-.33],[.038,-.4],[0,-.42]],12)};
+for(const k of ['torsoM','torsoF','pelvM','pelvF','coat','skirt'])GP[k].scale(1.12,1,1);for(const k of ['uArm','fArm'])GP[k].scale(1.32,1,1.32);for(const k of ['thigh','shin'])GP[k].scale(1.24,1,1.24);GP.neck.scale(1.12,1,1.12);
 const SKIN=[0xf3cfb3,0xe8b896,0xd29a72,0xb07850,0x8a5a38,0x5e3c26],HAIR=[0x1a120c,0x2e1e14,0x5a3a22,0x8a6438,0xc9a466,0xd8d0c8,0x6a2a14],IRIS=[0x3a2a1a,0x2a4a6a,0x3a5a3a,0x5a4028,0x1a1a1a];
 const TOPS=[0xe9e4da,0x1d2a44,0x2b2b2e,0x7a1f2a,0x3f5a3a,0x8a8f96,0x24486e,0xb2582e,0x6a4a8a,0xd8b04a,0x2e6a6a],COATS=[0xb89a6a,0x2b2b2e,0x1d2a44,0x5a3a2a,0x6a6e74,0x7a1f2a],PANTS=[0x22324a,0x1e2530,0x3a3c42,0x8a7a5a,0x4a3a2a,0x5a6a7a],SHOES=[0x161616,0xf2f2f2,0x5a3a22,0x2a1a10,0x7a1f2a];
 function makeGuy(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.add(body);const fem=o.fem??Math.random()<.5,pl=o.player,R=Math.random;
@@ -390,13 +391,13 @@ function makeGuy(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.ad
  const jacket=pl?0x3a2418:R()<.4?pick(COATS):null,coat=!pl&&!jacket&&R()<.3?pick(COATS):null,dress=fem&&!coat&&R()<.4,old=!pl&&R()<.2,sleeve=jacket||coat||top,longSl=!!(jacket||coat)||R()<.5;
  const tops=[],P_=[],T=fem?GP.torsoF:GP.torsoM,iris=pick(IRIS),tg=c=>(c===top||pl&&c===jacket)?'top':null;
  // Rumpf
- P_.push(pt(fem?GP.pelvF:GP.pelvM,dress?top:pantsC,0,0,0,1,1,.66,0,0,0,dress?'top':null));
- P_.push(pt(T,jacket||top,0,0,0,1,1,.64,0,0,0,tg(jacket||top)));
- if(fem)for(const s of [-1,1])P_.push(pt(GP.sph,jacket||top,s*.06,1.3,.05,.06,.05,.034,0,0,0,jacket?null:'top'));
- for(const s of [-1,1])P_.push(pt(GP.sph,sleeve,s*(fem?.13:.158),1.42,0,fem?.048:.056,fem?.044:.05,fem?.054:.062,0,0,0,tg(sleeve)));
- if(!dress)P_.push(pt(GP.belt,0x2a1e16,0,1.0,0,.158,.158,.104,Math.PI/2,0,0));
- if(jacket){P_.push(pt(new THREE.PlaneGeometry(.06,.36),top,0,1.27,.124,1,1,1,-.12,0,0,'top'));P_.push(pt(GP.cyl,0x1a1a1a,.022,1.25,.118,.004,.4,.004,-.1));P_.push(pt(GP.belt,jacket,0,1.475,-.005,.082,.082,.074,Math.PI/2+.12,0,0))}
- if(coat){P_.push(pt(GP.coat,coat,0,0,0,1,1,.74));P_.push(pt(GP.belt,coat,0,1.08,0,.198,.198,.142,Math.PI/2,0,0));P_.push(pt(GP.belt,coat,0,1.475,-.005,.086,.086,.078,Math.PI/2+.12,0,0))}
+ P_.push(pt(fem?GP.pelvF:GP.pelvM,dress?top:pantsC,0,0,0,1,1,.78,0,0,0,dress?'top':null));
+ P_.push(pt(T,jacket||top,0,0,0,1,1,.76,0,0,0,tg(jacket||top)));
+ if(fem)for(const s of [-1,1])P_.push(pt(GP.sph,jacket||top,s*.068,1.3,.072,.066,.055,.04,0,0,0,jacket?null:'top'));
+ for(const s of [-1,1])P_.push(pt(GP.sph,sleeve,s*(fem?.15:.18),1.415,0,fem?.06:.07,fem?.054:.062,fem?.066:.078,0,0,0,tg(sleeve)));
+ if(!dress)P_.push(pt(GP.belt,0x2a1e16,0,1.0,0,.177,.177,.124,Math.PI/2,0,0),pt(new THREE.BoxGeometry(.034,.024,.008),0xc8a850,0,1.0,.125));
+ if(jacket){P_.push(pt(new THREE.PlaneGeometry(.07,.36),top,0,1.27,.15,1,1,1,-.12,0,0,'top'));P_.push(pt(GP.cyl,0x1a1a1a,.026,1.25,.145,.004,.4,.004,-.1));P_.push(pt(GP.belt,jacket,0,1.475,-.005,.082,.082,.074,Math.PI/2+.12,0,0))}
+ if(coat){P_.push(pt(GP.coat,coat,0,0,0,1,1,.86));P_.push(pt(GP.belt,coat,0,1.08,0,.205,.205,.17,Math.PI/2,0,0));P_.push(pt(GP.belt,coat,0,1.475,-.005,.086,.086,.078,Math.PI/2+.12,0,0))}
  if(dress)P_.push(pt(GP.skirt,top,0,0,0,1,1,.97,0,0,0,'top'));
  if(!pl&&R()<.25){const sc=pick(TOPS);P_.push(pt(GP.belt,sc,0,1.47,.0,.065,.065,.06,Math.PI/2+.15,0,0));P_.push(pt(GP.cap,sc,.03,1.38,.1,.022,.045,.01,.1,0,.1))}
  // Kopf + Gesicht
@@ -404,6 +405,7 @@ function makeGuy(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.ad
  for(const s of [-1,1]){P_.push(pt(GP.sph,skin,s*.098,1.67,-.005,.012,.026,.018));
   P_.push(pt(GP.sphL,0xf8f6f2,s*.036,1.686,.096,.016,.011,.01));P_.push(pt(GP.sphL,iris,s*.036,1.686,.101,.0075,.0075,.006));P_.push(pt(GP.sphL,0x050505,s*.036,1.686,.105,.0035,.0035,.0025));
   P_.push(pt(GP.cap,old?0xb8b0a8:hairC,s*.037,1.708,.097,.006,.012,.004,0,0,Math.PI/2+s*(fem?.12:.05)))}
+ for(const s of [-1,1]){P_.push(pt(GP.sphL,skin,s*.036,1.694,.094,.019,.008,.012));P_.push(pt(GP.sphL,0x6a3a30,s*.009,1.649,.118,.004,.003,.003))}if(!jacket&&!coat)P_.push(pt(GP.belt,top,0,1.478,0,.078,.078,.07,Math.PI/2+.1,0,0,'top'));
  P_.push(pt(GP.cap,skin,0,1.664,.108,.011,.015,.011,-.35,0,0));P_.push(pt(GP.sphL,skin,0,1.648,.112,.017,.009,.011));
  P_.push(pt(GP.cap,fem?0xb8505a:0xa86a5a,0,1.622,.101,.0065,.014,.006,0,0,Math.PI/2));
  // Haare
@@ -417,14 +419,14 @@ function makeGuy(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.ad
  const bodyM=new THREE.Mesh(bake(P_,tops),guyMat);body.add(bodyM);
  // Gliedmaßen
  const arms=[],elbows=[],legs=[],knees=[];
- for(const s of [-1,1]){const sh=new THREE.Group();sh.position.set(s*(fem?.165:.19),1.425,0);body.add(sh);sh.rotation.z=s*.07;
+ for(const s of [-1,1]){const sh=new THREE.Group();sh.position.set(s*(fem?.18:.212),1.42,0);body.add(sh);sh.rotation.z=s*.07;
   sh.add(new THREE.Mesh(bake([pt(GP.uArm,sleeve,0,0,0,fem?.88:1,1,fem?.88:1,0,0,0,tg(sleeve))],tops),guyMat));
   const el=new THREE.Group();el.position.y=-.285;sh.add(el);const fc=longSl?sleeve:skin;
-  el.add(new THREE.Mesh(bake([pt(GP.fArm,fc,0,0,0,fem?.88:1,1,fem?.88:1,0,0,0,tg(fc)),pt(GP.cap,skin,0,-.29,.005,.026,.022,.014),pt(GP.cap,skin,0,-.335,.008,.024,.022,.012),pt(GP.cap,skin,-s*.025,-.29,.022,.009,.02,.009,.5,0,-s*.5),
+  el.add(new THREE.Mesh(bake([pt(GP.fArm,fc,0,0,0,fem?.88:1,1,fem?.88:1,0,0,0,tg(fc)),pt(GP.cap,skin,0,-.29,.005,.032,.026,.018),pt(GP.cap,skin,0,-.34,.008,.03,.026,.015),pt(GP.belt,longSl?sleeve:skin,0,-.25,0,.05,.05,.05,Math.PI/2,0,0),pt(GP.cap,skin,-s*.025,-.29,.022,.009,.02,.009,.5,0,-s*.5),
    ...(longSl&&jacket?[pt(GP.cyl,jacket,0,-.235,0,.034,.02,.034)]:[])],tops),guyMat));arms.push(sh);elbows.push(el);
-  const hip=new THREE.Group();hip.position.set(s*.088,.93,0);g.add(hip);const lc=dress?skin:pantsC;hip.add(new THREE.Mesh(bake([pt(GP.thigh,lc,0,0,0,fem?.95:1,1,fem?.95:1)]),guyMat));
+  const hip=new THREE.Group();hip.position.set(s*.098,.93,0);g.add(hip);const lc=dress?skin:pantsC;hip.add(new THREE.Mesh(bake([pt(GP.thigh,lc,0,0,0,fem?.95:1,1,fem?.95:1)]),guyMat));
   const kn=new THREE.Group();kn.position.y=-.44;hip.add(kn);
-  kn.add(new THREE.Mesh(bake([pt(GP.shin,lc,0,0,0,fem?.92:1,1,fem?.92:1),pt(GP.cap,shoeC,0,-.445,.045,.044,.07,.036,Math.PI/2,0,0),pt(GP.sph,shoeC,0,-.43,-.015,.045,.04,.05),pt(GP.cap,shoeC===0xf2f2f2?0xdddddd:0x0e0e0e,0,-.478,.04,.047,.075,.012,Math.PI/2,0,0)]),guyMat));
+  kn.add(new THREE.Mesh(bake([pt(GP.shin,lc,0,0,0,fem?.92:1,1,fem?.92:1),pt(GP.cap,shoeC,0,-.445,.05,.055,.075,.042,Math.PI/2,0,0),pt(GP.sph,shoeC,0,-.43,-.015,.056,.046,.06),pt(GP.cap,shoeC===0xf2f2f2?0xdddddd:0x0e0e0e,0,-.482,.045,.058,.08,.014,Math.PI/2,0,0)]),guyMat));
   legs.push(hip);knees.push(kn)}
  if(!pl&&R()<.22)arms[1].add(new THREE.Mesh(bake([pt(new THREE.BoxGeometry(.07,.24,.3),pick([0x5a3a22,0x111111,0x8a2a2a,0xc9a46a]),.08,-.32,0),pt(GP.cyl,0x222222,.03,-.12,0,.005,.2,.005)]),guyMat));
  const k=pl?1.02:fem?rnd(.9,1):rnd(.96,1.08);g.scale.set(k*rnd(.96,1.06),k,k);
