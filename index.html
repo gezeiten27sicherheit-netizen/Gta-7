@@ -368,7 +368,7 @@ function bake(parts,tops){let n=0,ni=0;const gs=parts.map(p=>{const g=p.geo.clon
   if(g.index){const a=g.index.array;for(let i=0;i<a.length;i++)idx[oi+i]=a[i]+o;oi+=a.length}else{for(let i=0;i<c;i++)idx[oi+i]=o+i;oi+=c}o+=c;g.dispose()});
  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
  geo.setIndex(new THREE.BufferAttribute(idx,1));geo.computeBoundingSphere();geo.userData.ao=ao;return geo}
-function setTop(g,hex){_c.set(hex);for(const t of g.userData.tops){const a=t.geo.attributes.color;const ao=t.geo.userData.ao;for(let i=t.s;i<t.s+t.c;i++)a.setXYZ(i,_c.r*ao[i],_c.g*ao[i],_c.b*ao[i]);a.needsUpdate=true}}
+function setTop(g,hex){if(g.userData.mx){for(const t of g.userData.tops)t.color.setHex(hex);return}_c.set(hex);for(const t of g.userData.tops){const a=t.geo.attributes.color;const ao=t.geo.userData.ao;for(let i=t.s;i<t.s+t.c;i++)a.setXYZ(i,_c.r*ao[i],_c.g*ao[i],_c.b*ao[i]);a.needsUpdate=true}}
 // Kopf: Kugel mit Kiefer, Kinn und Hinterkopf
 function headGeo(fem){const g=new THREE.SphereGeometry(.105,30,22),p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const ny=y/.105;
  if(ny<0){const t=Math.pow(-ny,1.4);x*=1-(fem?.32:.24)*t;z*=1-.12*t;if(z>0)z+=.012*t}if(z<0){z*=1.08;y+=.006*(-z/.105)}x*=.93;p.setXYZ(i,x,y,z)}g.computeVertexNormals();return g}
@@ -386,7 +386,7 @@ const GP={sph:new THREE.SphereGeometry(1,14,10),sphL:new THREE.SphereGeometry(1,
 for(const k of ['torsoM','torsoF','pelvM','pelvF','coat','skirt'])GP[k].scale(1.12,1,1);for(const k of ['uArm','fArm'])GP[k].scale(1.32,1,1.32);for(const k of ['thigh','shin'])GP[k].scale(1.24,1,1.24);GP.neck.scale(1.12,1,1.12);
 const SKIN=[0xf3cfb3,0xe8b896,0xd29a72,0xb07850,0x8a5a38,0x5e3c26],HAIR=[0x1a120c,0x2e1e14,0x5a3a22,0x8a6438,0xc9a466,0xd8d0c8,0x6a2a14],IRIS=[0x3a2a1a,0x2a4a6a,0x3a5a3a,0x5a4028,0x1a1a1a];
 const TOPS=[0xe9e4da,0x1d2a44,0x2b2b2e,0x7a1f2a,0x3f5a3a,0x8a8f96,0x24486e,0xb2582e,0x6a4a8a,0xd8b04a,0x2e6a6a],COATS=[0xb89a6a,0x2b2b2e,0x1d2a44,0x5a3a2a,0x6a6e74,0x7a1f2a],PANTS=[0x22324a,0x1e2530,0x3a3c42,0x8a7a5a,0x4a3a2a,0x5a6a7a],SHOES=[0x161616,0xf2f2f2,0x5a3a22,0x2a1a10,0x7a1f2a];
-function makeGuy(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.add(body);const fem=o.fem??Math.random()<.5,pl=o.player,R=Math.random;
+function makeGuyOld(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.add(body);const fem=o.fem??Math.random()<.5,pl=o.player,R=Math.random;
  const skin=pl?0xe8b896:pick(SKIN),hairC=pl?0x1a120c:R()<.15?0xd8d0c8:pick(HAIR),top=pl?0xf2f0ea:pick(TOPS),pantsC=pl?0x22324a:pick(PANTS),shoeC=pl?0xf2f2f2:pick(SHOES);
  const jacket=pl?0x3a2418:R()<.4?pick(COATS):null,coat=!pl&&!jacket&&R()<.3?pick(COATS):null,dress=fem&&!coat&&R()<.4,old=!pl&&R()<.2,sleeve=jacket||coat||top,longSl=!!(jacket||coat)||R()<.5;
  const tops=[],P_=[],T=fem?GP.torsoF:GP.torsoM,iris=pick(IRIS),tg=c=>(c===top||pl&&c===jacket)?'top':null;
@@ -431,14 +431,38 @@ function makeGuy(col,o={}){const g=new THREE.Group(),body=new THREE.Group();g.ad
  if(!pl&&R()<.22)arms[1].add(new THREE.Mesh(bake([pt(new THREE.BoxGeometry(.07,.24,.3),pick([0x5a3a22,0x111111,0x8a2a2a,0xc9a46a]),.08,-.32,0),pt(GP.cyl,0x222222,.03,-.12,0,.005,.2,.005)]),guyMat));
  const k=pl?1.02:fem?rnd(.9,1):rnd(.96,1.08);g.scale.set(k*rnd(.96,1.06),k,k);
  g.userData.limbs={legs,arms,knees,elbows,body};g.userData.tops=tops;g.userData.shirt=null;S.add(shade(g));return g}
-function animGuy(g,ph,amt){const {legs,arms,knees,elbows,body}=g.userData.limbs;
+function animGuyOld(g,ph,amt){const {legs,arms,knees,elbows,body}=g.userData.limbs;
  for(let i=0;i<2;i++){const p=ph+i*Math.PI,s=Math.sin(p);legs[i].rotation.x=-s*.6*amt;knees[i].rotation.x=Math.max(0,Math.sin(p+1.3))*1.05*amt+.04;
   arms[i].rotation.x=s*.5*amt;elbows[i].rotation.x=-(.18+.3*amt+Math.max(0,s)*.35*amt)}
  body.position.y=-Math.abs(Math.cos(ph))*.03*amt;body.rotation.y=Math.sin(ph)*.07*amt;body.rotation.x=amt>.8?.07:0;body.rotation.z=Math.sin(ph)*.015*amt}
+// ---------- Figuren v4: Quaternius-Modelle (CC0, quaternius.com) ----------
+const CHM=['Casual_Male','Casual2_Male','Casual3_Male','Casual_Bald','Suit_Male','OldClassy_Male','Worker_Male'],CHF=['Casual_Female','Casual2_Female','Suit_Female','OldClassy_Female','Worker_Female'],CH={},GUYS=[];let SKU=null;
+await step('Figuren laden',78);
+try{const base='https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/';window.__jsm={};
+ const jsm=(src,nm)=>{src=src.replace(/import\s*\{([^}]*)\}\s*from\s*'three';/,(m,l)=>'const {'+l.replace(/\s+as\s+/g,':')+'}=THREE;').replace(/import\s*\{[^}]*\}\s*from\s*'[^']*BufferGeometryUtils\.js';/,'const {toTrianglesDrawMode}=window.__jsm.BGU;')
+  .replace(/export\s*\{([^}]*)\};?/,'window.__jsm.'+nm+'={$1};').replace(/^export (function|class|const)/gm,'$1');const s=document.createElement('script');s.textContent='(()=>{'+src+'\n})()';document.head.appendChild(s)};
+ const [b,sk,gl]=await Promise.all(['utils/BufferGeometryUtils.js','utils/SkeletonUtils.js','loaders/GLTFLoader.js'].map(f=>fetch(base+f).then(r=>r.text())));
+ jsm(b,'BGU');jsm(sk,'SKU');jsm(gl,'GL');SKU=window.__jsm.SKU;const L=new window.__jsm.GL.GLTFLoader();
+ await Promise.all([...CHM,...CHF].map(n=>L.loadAsync('chars/'+n+'.glb').then(g=>{g.scene.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(g.scene,true);g.h=bx.max.y-bx.min.y;g.clips={};for(const c of g.animations)g.clips[c.name]=c;CH[n]=g}).catch(e=>console.warn(n,e))))}catch(e){console.warn('Figuren',e);SKU=null}
+const dum=()=>new THREE.Object3D();
+function makeGuy(col,o={}){const fem=o.fem??Math.random()<.45,list=(fem?CHF:CHM).filter(n=>CH[n]);if(!SKU||!list.length)return makeGuyOld(col,o);
+ const name=o.player&&CH.Casual_Male?'Casual_Male':pick(list),src=CH[name],m=SKU.clone(src.scene),g=new THREE.Group();g.add(m);
+ m.scale.setScalar((o.player?1.8:fem?rnd(1.62,1.74):rnd(1.72,1.9))/src.h);const tops=[],rc=!o.player&&Math.random()<.6,sc=pick(TOPS),pc=pick(PANTS),skn=o.player?0xe0ac88:pick(SKIN),hrc=o.player?0x24170e:Math.random()<.15?0xc8c0b8:pick(HAIR);
+ m.traverse(c=>{if(!c.isMesh)return;const mm=(Array.isArray(c.material)?c.material:[c.material]).map(x=>{const n=x.clone();n.metalness=0;n.roughness=.82;
+  if(n.name==='Skin')n.color.setHex(skn);else if(n.name==='Face')n.color.setHex(0x16110e);else if(n.name==='Hair')n.color.setHex(hrc);else if(n.name==='Shirt'){if(rc)n.color.setHex(sc);tops.push(n)}else if(n.name==='Pants'&&rc)n.color.setHex(pc);return n});c.material=Array.isArray(c.material)?mm:mm[0]});
+ const mixer=new THREE.AnimationMixer(m),acts={};for(const k in src.clips)acts[k]=mixer.clipAction(src.clips[k]);
+ for(const k of ['SitDown','Death','Jump'])if(acts[k]){acts[k].setLoop(THREE.LoopOnce);acts[k].clampWhenFinished=true}
+ acts.Idle.play();acts.Idle.time=Math.random()*2;
+ g.userData={mx:true,mixer,acts,st:'Idle',tops,lock:0,limbs:{legs:[dum(),dum()],arms:[dum(),dum()],knees:[dum(),dum()],elbows:[dum(),dum()],body:dum()}};GUYS.push(g);S.add(shade(g));return g}
+function guyState(g,st,ts=1){const u=g.userData;if(!u.mx||!u.acts[st])return;if(u.st!==st){const a=u.acts[st];a.reset().fadeIn(.2).play();u.acts[u.st].fadeOut(.2);u.st=st}u.acts[st].timeScale=ts}
+function animGuy(g,ph,amt){const u=g.userData;if(!u.mx)return animGuyOld(g,ph,Math.min(1,amt));if(u.lock>performance.now())return;const v=amt*4;
+ if(v<.25)guyState(g,'Idle');else if(v<7)guyState(g,'Walk',clamp(v/2.4,.6,2.3));else guyState(g,'Run',clamp(v/8,.8,1.5))}
+function guyDown(g,ph){if(g.userData.mx)guyState(g,'Death');else animGuyOld(g,ph,.6)}
+function updGuys(dt){for(const g of GUYS){if(!g.visible||!g.parent)continue;const p=g.position;if((p.x-C.position.x)**2+(p.z-C.position.z)**2>6400)continue;g.userData.mixer.update(dt)}}
 const actors=[];
 function addActor(m,o){const a=Object.assign({m,vel:new THREE.Vector3(),down:0,ph:0,flee:0,tx:m.position.x,tz:m.position.z},o);actors.push(a);return a}
 const P=makeGuy(0x2f6fd6,{player:true,fem:false}),player=addActor(P,{isPlayer:true});
-window.GTA={P,makeGuy,animGuy,cam:(y,p,d)=>{yaw=y;pitch=p;dist=d;lastCam=performance.now()+1e9}};
+window.GTA={P,CH,GUYS,makeGuy,animGuy,cam:(y,p,d)=>{yaw=y;pitch=p;dist=d;lastCam=performance.now()+1e9}};
 function spawnPed(x,z,flee){const m=makeGuy(new THREE.Color().setHSL(Math.random(),.55,.5).getHex());m.position.set(x,0,z);return addActor(m,{flee:flee||0})}
 function sidewalkPt(cx,cz,R,minD){for(let k=0;k<40;k++){const px=cx+rnd(-R,R),pz=cz+rnd(-R,R),s=Math.random()<.5?-1:1,al=Math.random()<.5;let x,z;
  if(al){x=clamp(Math.round(px/60)*60,-480,480)+s*8.3;z=clamp(pz,-445,445);if(Math.abs(z)<27)continue}else{z=clamp(Math.round((pz-30)/60)*60+30,-450,450)+s*8.3;x=clamp(px,-475,475);if(Math.abs(z)<26||Math.abs(z)>455)continue}
@@ -541,7 +565,7 @@ function enterRoom(r){inside=r;dance=false;P.position.set(r.cx,0,r.cz+r.d/2-2.2)
  lightA.color.set(r.lc);lightB.color.set(r.lc);lightA.intensity=lightB.intensity=r.li;lightA.position.set(r.cx-r.w/4,r.h-.6,r.cz);lightB.position.set(r.cx+r.w/4,r.h-.6,r.cz);sun.intensity=.4;toast(r.name)}
 function leaveRoom(){const r=inside;inside=null;dance=false;P.position.set(r.door.x+r.door.nx*1.6,0,r.door.z+r.door.nz*1.6);P.rotation.y=Math.atan2(r.door.nx,r.door.nz);yaw=P.rotation.y+Math.PI;dist=7;camT.copy(P.position);
  lightA.intensity=lightB.intensity=0;sun.intensity=3}
-const npcs=[];function npc(x,z,ry,col,kind='idle'){const g=makeGuy(col);g.position.set(x,0,z);g.rotation.y=ry;if(kind==='sit'){g.position.y=-.3;for(const l of g.userData.limbs.legs)l.rotation.x=-1.5;for(const l of g.userData.limbs.knees)l.rotation.x=1.5}npcs.push({g,kind,ph:Math.random()*6});return g}
+const npcs=[];function npc(x,z,ry,col,kind='idle'){const g=makeGuy(col);g.position.set(x,0,z);g.rotation.y=ry;if(kind==='sit'&&g.userData.mx){guyState(g,'SitDown');const A=g.userData.acts.SitDown;A.time=A.getClip().duration-.01;A.weight=1;g.userData.acts.Idle.stop()}else if(kind==='sit'){g.position.y=-.3;for(const l of g.userData.limbs.legs)l.rotation.x=-1.5;for(const l of g.userData.limbs.knees)l.rotation.x=1.5}npcs.push({g,kind,ph:Math.random()*6});return g}
 const furn=(mat,w,h,d,x,y,z,sol)=>{B(mat,w,h,d,x,y,z);if(sol)solid(x-w/2-.1,x+w/2+.1,z-d/2-.1,z+d/2+.1)};
 function tables(cx,cz,list){for(const [x,z] of list){put(woodM,new THREE.CylinderGeometry(.45,.45,.05,16),cx+x,.76,cz+z);put(ironM,new THREE.CylinderGeometry(.04,.2,.76,8),cx+x,.38,cz+z);
  for(const s of [-1,1]){B(woodM,.42,.05,.42,cx+x+s*.75,.46,cz+z);B(woodM,.05,.5,.42,cx+x+s*.97,.72,cz+z);B(ironM,.3,.44,.3,cx+x+s*.75,.22,cz+z)}solid(cx+x-.5,cx+x+.5,cz+z-.5,cz+z+.5)}}
@@ -801,7 +825,7 @@ function tick(){
   if(collide(p,.35,a.vel)&&!a.isPlayer&&a.down<=0){a.dir=-(a.dir||1);pedTarget(a)}
   if(!a.isPlayer&&a.down<=0&&((fc+a.m.id)&15)===0){const dx=p.x-ref.x,dz=p.z-ref.z;if(dx*dx+dz*dz>165*165)placePed(a,ref.x,ref.z,140,70)}
   const hs=Math.hypot(a.vel.x,a.vel.z);
-  const d2c=p.distanceToSquared(C.position),far=d2c>8100;if(!a.isPlayer)a.m.visible=d2c<16900;if(far&&a.down<=0){}else if(a.down<=0&&p.y<=fl+.01){a.ph+=hs*dt*2.4;animGuy(a.m,a.ph,Math.min(1,hs/4))}else if(a.down>0)animGuy(a.m,a.ph+=dt*12,.6);
+  const d2c=p.distanceToSquared(C.position),far=d2c>8100;if(!a.isPlayer)a.m.visible=d2c<16900;if(far&&a.down<=0){}else if(a.down<=0&&p.y<=fl+.01){a.ph+=hs*dt*2.4;animGuy(a.m,a.ph,hs/4)}else if(a.down>0)guyDown(a.m,a.ph+=dt*12);
  }
  // Spieler schiebt Fußgänger
  if(!inCar)for(const a of actors){if(a.isPlayer||a.down>0)continue;const qx=a.m.position.x-P.position.x,qz=a.m.position.z-P.position.z,q=Math.hypot(qx,qz);
@@ -814,9 +838,9 @@ function tick(){
  let mis='';if(del){del.t-=dt;mis='🥖 Lieferung: '+Math.max(0,del.t|0)+'s · '+Math.round(Math.hypot(delM.x-ref.x,delM.z-ref.z))+' m';if(del.t<=0){del=null;setM(delM,false);toast('⏰ Zu spät! Lieferung fehlgeschlagen')}}
  if(race){race.t+=dt;mis='🏁 Rennen: '+(race.i+1)+'/'+CP.length+' · '+race.t.toFixed(1)+'s'}
  $('mis').hidden=!mis;if(mis)$('mis').textContent=mis;
- if(inside){for(const n of npcs){if(Math.abs(n.g.position.x-inside.cx)>40)continue;n.ph+=dt;const A=n.g.userData.limbs.arms;if(n.kind==='dance'){n.g.position.y=Math.abs(Math.sin(n.ph*4))*.15;n.g.rotation.y+=dt;A[0].rotation.x=-2.6+Math.sin(n.ph*8)*.5;A[1].rotation.x=-2.6-Math.sin(n.ph*8)*.5}else if(n.kind==='dj')A[0].rotation.x=-1.2+Math.sin(n.ph*6)*.3}
+ if(inside){for(const n of npcs){if(Math.abs(n.g.position.x-inside.cx)>40)continue;n.ph+=dt;const A=n.g.userData.limbs.arms;if(n.kind==='dance'&&n.g.userData.mx){n.g.rotation.y+=dt*.5;guyState(n.g,'Victory')}else if(n.kind==='dance'){n.g.position.y=Math.abs(Math.sin(n.ph*4))*.15;n.g.rotation.y+=dt;A[0].rotation.x=-2.6+Math.sin(n.ph*8)*.5;A[1].rotation.x=-2.6-Math.sin(n.ph*8)*.5}else if(n.kind==='dj')A[0].rotation.x=-1.2+Math.sin(n.ph*6)*.3}
   if(inside.ball){inside.ball.rotation.y+=dt;danceT.offset.x=Math.floor(tt*2)*.25;danceM.emissive.setHSL(tt*.1%1,1,.6);lightA.color.setHSL(tt*.2%1,1,.6);lightB.color.setHSL((tt*.2+.5)%1,1,.6)}}
- if(dance&&!inCar){P.position.y=fl0+Math.abs(Math.sin(tt*5))*.12;const Lb=P.userData.limbs;Lb.arms[0].rotation.x=-2.8+Math.sin(tt*8)*.4;Lb.arms[1].rotation.x=-2.8-Math.sin(tt*8)*.4;Lb.legs[0].rotation.x=Math.sin(tt*5)*.3;Lb.legs[1].rotation.x=-Math.sin(tt*5)*.3}
+ if(dance&&!inCar&&P.userData.mx){P.userData.lock=performance.now()+150;guyState(P,'Victory')}else if(dance&&!inCar){P.position.y=fl0+Math.abs(Math.sin(tt*5))*.12;const Lb=P.userData.limbs;Lb.arms[0].rotation.x=-2.8+Math.sin(tt*8)*.4;Lb.arms[1].rotation.x=-2.8-Math.sin(tt*8)*.4;Lb.legs[0].rotation.x=Math.sin(tt*5)*.3;Lb.legs[1].rotation.x=-Math.sin(tt*5)*.3}
  if((fc&7)===0)for(const c of chunks){const v=Math.hypot(c.x-C.position.x,c.z-C.position.z)<560;for(const m of c.meshes)m.visible=v}
  if((fc&1)===0)drawMM();
  // HUD
@@ -833,7 +857,7 @@ function tick(){
  sky.position.copy(C.position);
  skyMat.uniforms.time.value+=dt;sun.position.copy(P.position).addScaledVector(sunDir,120);sun.target.position.copy(P.position);
  if(!R.shadowMap.autoUpdate&&(fc&1))R.shadowMap.needsUpdate=true;
- renderFX(clk.elapsedTime);
+ updGuys(dt);renderFX(clk.elapsedTime);
  fc++;ft+=dt;if(ft>1){if(fc<40&&dyn>.6){dyn=Math.max(.6,dyn-.15);applyRes()}else if(fc>56&&dyn<1){dyn=Math.min(1,dyn+.1);applyRes()}
   $('fps').textContent=fc+' FPS · '+Math.round(dyn*100)+'% Auflösung';fc=0;ft=0}
  requestAnimationFrame(tick);
