@@ -443,7 +443,7 @@ try{const base='https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/';window
   .replace(/export\s*\{([^}]*)\};?/,'window.__jsm.'+nm+'={$1};').replace(/^export (function|class|const)/gm,'$1');const s=document.createElement('script');s.textContent='(()=>{'+src+'\n})()';document.head.appendChild(s)};
  const [b,sk,gl]=await Promise.all(['utils/BufferGeometryUtils.js','utils/SkeletonUtils.js','loaders/GLTFLoader.js'].map(f=>fetch(base+f).then(r=>r.text())));
  jsm(b,'BGU');jsm(sk,'SKU');jsm(gl,'GL');SKU=window.__jsm.SKU;const L=new window.__jsm.GL.GLTFLoader();
- await Promise.all([...CHM,...CHF].map(n=>L.loadAsync('chars/'+n+'.glb').then(g=>{g.scene.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(g.scene,true);g.h=bx.max.y-bx.min.y;g.clips={};for(const c of g.animations)g.clips[c.name]=c;CH[n]=g}).catch(e=>console.warn(n,e))))}catch(e){console.warn('Figuren',e);SKU=null}
+ await Promise.all([...CHM,...CHF].map(n=>L.loadAsync('chars/'+n+'.json').then(g=>{g.scene.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(g.scene,true);g.h=bx.max.y-bx.min.y;g.clips={};for(const c of g.animations)g.clips[c.name]=c;CH[n]=g}).catch(e=>console.warn(n,e))))}catch(e){console.warn('Figuren',e);SKU=null}
 const dum=()=>new THREE.Object3D();
 function makeGuy(col,o={}){const fem=o.fem??Math.random()<.45,list=(fem?CHF:CHM).filter(n=>CH[n]);if(!SKU||!list.length)return makeGuyOld(col,o);
  const name=o.player&&CH.Casual_Male?'Casual_Male':pick(list),src=CH[name],m=SKU.clone(src.scene),g=new THREE.Group();g.add(m);
